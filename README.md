@@ -15,7 +15,7 @@ One install registers two providers:
 
 **Bought a Coding Plan or AI Plan? Pick models from `orvix-coding`.** The same model under `orvix` bills Orvix
 Credits, and with an empty balance it fails with `insufficient Orvix Credits` even though your plan has quota
-left. The extension never switches between the two on an error. A provider whose key variable is unset simply
+left. Model names end in `(Orvix Coding)` or `(Orvix)` so you can tell them apart. The extension never switches between the two on an error. A provider whose key variable is unset simply
 lists no models.
 
 ## Setup
@@ -32,7 +32,8 @@ omp needs Bun 1.3.14 or newer.
    ```
 
    For the `orvix` provider, create a key with **AI Router** (`ai:invoke`) and export it as `ORVIX_API_KEY`. One
-   key with both scopes can go in both variables. Put them in your shell profile or secret manager rather than
+   key with both scopes can go in both variables; `orvix-coding` also falls back to `ORVIX_API_KEY` when only that
+   one is set. Put them in your shell profile or secret manager rather than
    typing them into commands you share.
 3. **Install the extension**, then restart omp or run `/reload-plugins`:
 

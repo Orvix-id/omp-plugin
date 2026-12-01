@@ -1,4 +1,4 @@
-import { DEFAULT_CONTEXT, DEFAULT_OUTPUT, type Effort, KNOWN_MODELS, MODEL_PREFIX, fallbackModelIDs } from "./constants.ts";
+import { DEFAULT_CONTEXT, DEFAULT_OUTPUT, type Effort, KNOWN_MODELS, MODEL_PREFIX, PROVIDER_ID, fallbackModelIDs } from "./constants.ts";
 
 /**
  * The slice of omp's `ProviderModelConfig` this extension fills in. Typed
@@ -21,7 +21,41 @@ export function localID(upstreamID: string): string {
   return upstreamID.startsWith(MODEL_PREFIX) ? upstreamID.slice(MODEL_PREFIX.length) : upstreamID;
 }
 
-export function toModelConfig(upstreamID: string): OmpModelConfig {
+// Casing for recurring model-family tokens that plain capitalization gets
+// wrong, so ids this release does not know still read like vendor names.
+const FAMILY_TOKENS = new Map<string, string>([
+  ["ai", "AI"],
+  ["gpt", "GPT"],
+  ["glm", "GLM"],
+  ["vl", "VL"],
+  ["mimo", "MiMo"],
+  ["deepseek", "DeepSeek"],
+  ["minimax", "MiniMax"],
+]);
+
+/** `qwen-3.9-max` -> `Qwen 3.9 Max`, for models missing from KNOWN_MODELS. */
+export function displayName(id: string): string {
+  const parts = localID(id).split(/[-/\s]+/).filter(Boolean);
+  if (!parts.length) return id;
+  return parts
+    .map((part) => {
+      const family = FAMILY_TOKENS.get(part.toLowerCase());
+      if (family) return family;
+      if (/^v\d+(?:\.\d+)?$/i.test(part)) return part.toUpperCase();
+      return part.charAt(0).toUpperCase() + part.slice(1);
+    })
+    .join(" ");
+}
+
+/**
+ * Both providers list the same ids, and the wrong one bills the wrong wallet
+ * ("insufficient Orvix Credits" for plan-only users), so the name says which.
+ */
+export function nameSuffix(providerID: string): string {
+  return providerID === PROVIDER_ID ? "(Orvix Coding)" : "(Orvix)";
+}
+
+export function toModelConfig(upstreamID: string, providerID: string = PROVIDER_ID): OmpModelConfig {
   const id = localID(upstreamID);
   const known = KNOWN_MODELS[id];
   // omp's effort vocabulary has no "none"; turning thinking off is its own control.
@@ -29,7 +63,7 @@ export function toModelConfig(upstreamID: string): OmpModelConfig {
   const reasoning = efforts.length > 0;
   return {
     id,
-    name: known?.name ?? id,
+    name: `${known?.name ?? displayName(id)} ${nameSuffix(providerID)}`,
     reasoning,
     ...(reasoning ? { thinking: { mode: "effort", efforts } } : {}),
     input: known?.image ? ["text", "image"] : ["text"],
@@ -47,7 +81,7 @@ export function toModelConfig(upstreamID: string): OmpModelConfig {
 }
 
 export function fallbackModels(providerID: string): OmpModelConfig[] {
-  return fallbackModelIDs(providerID).map(toModelConfig);
+  return fallbackModelIDs(providerID).map((id) => toModelConfig(id, providerID));
 }
 
 /**
