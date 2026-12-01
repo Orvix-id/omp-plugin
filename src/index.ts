@@ -7,6 +7,8 @@ import {
   PLUGIN_VERSION,
   PROVIDER_ID,
   ROUTES,
+  credentialEnv,
+  credentialEnvNames,
   fallbackModelIDs,
 } from "./constants.ts";
 import { fallbackModels, fetchModelIDs, localID, type OmpModelConfig, toModelConfig } from "./models.ts";
@@ -56,7 +58,7 @@ export default function orvix(pi: OmpExtensionAPI) {
     pi.registerProvider(route.id, {
       baseUrl,
       // omp takes the variable name, not `$NAME` interpolation.
-      apiKey: route.apiKeyEnv,
+      apiKey: credentialEnv(route),
       api: "openai-completions",
       headers: {
         [CLIENT_HEADER]: CLIENT_NAME,
@@ -64,7 +66,7 @@ export default function orvix(pi: OmpExtensionAPI) {
       },
       models: fallback,
       async fetchDynamicModels(apiKey: string | undefined): Promise<readonly OmpModelConfig[]> {
-        const key = apiKey || process.env[route.apiKeyEnv];
+        const key = apiKey || credentialEnvNames(route).map((name) => process.env[name]).find(Boolean);
         if (!key) return fallback;
         try {
           const ids = await fetchModelIDs(baseUrl, key);
@@ -73,7 +75,7 @@ export default function orvix(pi: OmpExtensionAPI) {
             managed.clear();
             for (const id of ids) if (id.startsWith(MODEL_PREFIX)) managed.add(localID(id));
           }
-          return ids.map(toModelConfig);
+          return ids.map((id) => toModelConfig(id, route.id));
         } catch {
           return fallback;
         }

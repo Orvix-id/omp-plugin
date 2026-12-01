@@ -50,3 +50,24 @@ test("extension registers both providers and only touches its own requests", asy
   expect(hook({ payload: { model: "my-byok-model" } }, ctx("orvix"))).toBeUndefined();
   expect(hook({ payload: { a: 1 } }, ctx("openai"))).toBeUndefined();
 });
+
+test("names say which wallet pays, and Coding falls back to ORVIX_API_KEY", () => {
+  expect(toModelConfig("orvix/glm-5.2").name).toBe("GLM 5.2 (Orvix Coding)");
+  expect(toModelConfig("orvix/glm-5.2", "orvix").name).toBe("GLM 5.2 (Orvix)");
+  expect(toModelConfig("orvix/qwen-3.9-max", "orvix").name).toBe("Qwen 3.9 Max (Orvix)");
+
+  const saved = { coding: process.env.ORVIX_CODING_API_KEY, general: process.env.ORVIX_API_KEY };
+  delete process.env.ORVIX_CODING_API_KEY;
+  process.env.ORVIX_API_KEY = "k";
+  try {
+    const providers: Record<string, any> = {};
+    orvix({ registerProvider: (name: string, config: any) => (providers[name] = config), on: () => {} } as any);
+    expect(providers["orvix-coding"].apiKey).toBe("ORVIX_API_KEY");
+    expect(providers.orvix.apiKey).toBe("ORVIX_API_KEY");
+  } finally {
+    if (saved.coding === undefined) delete process.env.ORVIX_CODING_API_KEY;
+    else process.env.ORVIX_CODING_API_KEY = saved.coding;
+    if (saved.general === undefined) delete process.env.ORVIX_API_KEY;
+    else process.env.ORVIX_API_KEY = saved.general;
+  }
+});
