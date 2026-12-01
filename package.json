@@ -1,7 +1,7 @@
 {
   "name": "@orvix-id/omp",
-  "version": "0.1.1",
-  "description": "Oh My Pi (omp) extension for the Orvix Coding Plan",
+  "version": "0.2.0",
+  "description": "Oh My Pi (omp) extension for Orvix: Coding Plan (/coding/v1) and Orvix Credits (/v1)",
   "type": "module",
   "license": "MIT",
   "keywords": [

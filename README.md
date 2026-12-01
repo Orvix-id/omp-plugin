@@ -6,6 +6,18 @@ connects it to `https://api.orvix.id/coding/v1` and keeps every session on the p
 Using OpenCode or Pi instead? See [@orvix-id/opencode](https://github.com/Orvix-id/opencode-plugin) and
 [@orvix-id/pi](https://github.com/Orvix-id/pi-plugin).
 
+One install registers two providers:
+
+| Provider | Pays with | Endpoint | Key variable | Key scope |
+| --- | --- | --- | --- | --- |
+| **`orvix-coding/*`** | Coding Plan, AI Plan, campaigns | `https://api.orvix.id/coding/v1` | `ORVIX_CODING_API_KEY` | `coding:invoke` |
+| **`orvix/*`** | Orvix Credits, Token Plans | `https://api.orvix.id/v1` | `ORVIX_API_KEY` | `ai:invoke` |
+
+**Bought a Coding Plan or AI Plan? Pick models from `orvix-coding`.** The same model under `orvix` bills Orvix
+Credits, and with an empty balance it fails with `insufficient Orvix Credits` even though your plan has quota
+left. The extension never switches between the two on an error. A provider whose key variable is unset simply
+lists no models.
+
 ## Setup
 
 omp needs Bun 1.3.14 or newer.
@@ -19,7 +31,9 @@ omp needs Bun 1.3.14 or newer.
    export ORVIX_CODING_API_KEY="orv-sk_live_..."
    ```
 
-   Put it in your shell profile or secret manager rather than typing it into commands you share.
+   For the `orvix` provider, create a key with **AI Router** (`ai:invoke`) and export it as `ORVIX_API_KEY`. One
+   key with both scopes can go in both variables. Put them in your shell profile or secret manager rather than
+   typing them into commands you share.
 3. **Install the extension**, then restart omp or run `/reload-plugins`:
 
    ```bash
@@ -32,16 +46,18 @@ Full Coding Plan guide, including other clients: [docs.orvix.id/coding-plan](htt
 
 ## Models
 
-The model list comes from `GET /coding/v1/models` when the key is available, so it always matches your plan.
-Without network access the extension falls back to the lineup it shipped with. Model ids drop the `orvix/`
-prefix: `orvix-coding/glm-5.2` calls `orvix/glm-5.2`.
+Each provider reads its list from its own `GET /models` when the key is available: `orvix-coding` gets the
+Coding lineup your plan covers, `orvix` gets the `/v1` chat catalogue (image, video, audio and embedding models
+are left out). Without network access the extension falls back to the lineup it shipped with. Model ids drop the
+`orvix/` prefix: `orvix-coding/glm-5.2` and `orvix/glm-5.2` both call `orvix/glm-5.2` on their endpoint.
 
 ## What the extension does
 
 | Piece | Why |
 | --- | --- |
-| Provider `orvix-coding` on omp's built-in `openai-completions` API | Message conversion, tools, and usage accounting stay omp's own. |
-| `session_id` added in `before_provider_request` | Orvix keeps a session on the same upstream route and prompt cache only when the request body carries `session_id`. omp's session id is stable across `--continue`. |
+| Providers `orvix-coding` and `orvix` on omp's built-in `openai-completions` API | Message conversion, tools, and usage accounting stay omp's own. |
+| `session_id` added in `before_provider_request` (`orvix-coding`) | Orvix keeps a session on the same upstream route and prompt cache only when the request body carries `session_id`. omp's session id is stable across `--continue`. |
+| `orvix/` restored in `before_provider_request` (`orvix`) | On `/v1` the prefix selects Orvix Credits; without it the id would be read as a BYOK model. |
 | `x-orvix-coding-client` header | Reports the client name and extension version. Used for diagnostics only. |
 
 ## Cache behaviour to know about
