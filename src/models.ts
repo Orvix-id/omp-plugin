@@ -1,4 +1,4 @@
-import { DEFAULT_CONTEXT, DEFAULT_OUTPUT, type Effort, KNOWN_MODELS, MODEL_PREFIX } from "./constants.ts";
+import { DEFAULT_CONTEXT, DEFAULT_OUTPUT, type Effort, KNOWN_MODELS, MODEL_PREFIX, fallbackModelIDs } from "./constants.ts";
 
 /**
  * The slice of omp's `ProviderModelConfig` this extension fills in. Typed
@@ -16,7 +16,7 @@ export interface OmpModelConfig {
   compat?: Record<string, unknown>;
 }
 
-/** `orvix/glm-5.2` -> `glm-5.2`, so users pick `orvix-coding/glm-5.2`. */
+/** `orvix/glm-5.2` -> `glm-5.2`, so users pick `orvix-coding/glm-5.2` or `orvix/glm-5.2`. */
 export function localID(upstreamID: string): string {
   return upstreamID.startsWith(MODEL_PREFIX) ? upstreamID.slice(MODEL_PREFIX.length) : upstreamID;
 }
@@ -33,7 +33,7 @@ export function toModelConfig(upstreamID: string): OmpModelConfig {
     reasoning,
     ...(reasoning ? { thinking: { mode: "effort", efforts } } : {}),
     input: known?.image ? ["text", "image"] : ["text"],
-    // Orvix bills the Coding Plan against plan quota, not per token.
+    // Plan quota or Orvix Credits; Orvix reports the charge, not the client.
     cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
     contextWindow: DEFAULT_CONTEXT,
     maxTokens: known?.output ?? DEFAULT_OUTPUT,
@@ -46,9 +46,21 @@ export function toModelConfig(upstreamID: string): OmpModelConfig {
   };
 }
 
-export const FALLBACK_MODELS: OmpModelConfig[] = Object.keys(KNOWN_MODELS).map(toModelConfig);
+export function fallbackModels(providerID: string): OmpModelConfig[] {
+  return fallbackModelIDs(providerID).map(toModelConfig);
+}
 
-/** Ids from `GET {baseUrl}/models`, the Coding allowlist (not the `/v1` catalogue). */
+/**
+ * Image, video, audio, embedding and rerank models are listed by `/v1/models`
+ * but cannot serve chat completions, so they stay out of the picker.
+ */
+export function isNonChatModel(id: string): boolean {
+  return /(?:^|[-/])(embed(?:ding)?s?|image|imagine|video|audio|voice|rerank|flux|midjourney|seedream)(?:[-/.]|$)/.test(
+    id.trim().toLowerCase(),
+  );
+}
+
+/** Chat model ids from `GET {baseUrl}/models`: the Coding allowlist or the `/v1` catalogue. */
 export async function fetchModelIDs(baseUrl: string, apiKey: string, fetchImpl: typeof fetch = fetch): Promise<string[]> {
   const res = await fetchImpl(`${baseUrl.replace(/\/+$/, "")}/models`, {
     headers: { authorization: `Bearer ${apiKey}` },
@@ -58,5 +70,5 @@ export async function fetchModelIDs(baseUrl: string, apiKey: string, fetchImpl: 
   const body = (await res.json()) as { data?: Array<{ id?: unknown }> };
   return (body.data ?? [])
     .map((entry) => entry.id)
-    .filter((id): id is string => typeof id === "string" && id.length > 0);
+    .filter((id): id is string => typeof id === "string" && id.length > 0 && !isNonChatModel(id));
 }
